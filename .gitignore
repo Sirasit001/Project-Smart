@@ -1,0 +1,12 @@
+# Environments
+my_env/
+.venv/
+
+# Python Cache
+__pycache__/
+
+# Model files
+*.pkl
+
+# Data files
+*.csv

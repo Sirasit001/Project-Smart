@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient Alert System</title>
+    <style>
+        :root {
+            --color-bg: #121212;
+            --color-surface: #1e1e1e;
+            --color-primary-text: #e0e0e0;
+            --color-secondary-text: #888;
+            --color-green: #4caf50;
+            --color-red: #d32f2f;
+            --color-border: #333;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--color-bg);
+            color: var(--color-primary-text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+        }
+
+        /* --- Layout หลัก (Dashboard) --- */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .panel {
+            background-color: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        /* --- Panel: สถานะหลัก --- */
+        .status-panel {
+            text-align: center;
+        }
+
+        .status-panel h1 {
+            margin-top: 0;
+            border-bottom: 1px solid var(--color-border);
+            padding-bottom: 15px;
+        }
+
+        .status-box {
+            background-color: var(--color-bg);
+            border: 1px solid var(--color-border);
+            color: var(--color-secondary-text);
+            padding: 30px 40px;
+            border-radius: 10px;
+            display: inline-block;
+            font-size: 1.5em;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            margin-top: 20px;
+        }
+
+        .status-box.connected {
+            color: var(--color-green);
+            border-color: var(--color-green);
+        }
+
+        .status-box.disconnected {
+            color: var(--color-red);
+            border-color: var(--color-red);
+        }
+
+        .system-graphic {
+            font-size: 6em;
+            margin: 40px 0;
+            color: var(--color-secondary-text);
+        }
+
+        /* --- Panel: ประวัติการแจ้งเตือน --- */
+        .log-panel h2 {
+            margin-top: 0;
+            border-bottom: 1px solid var(--color-border);
+            padding-bottom: 10px;
+        }
+
+        #alert-log-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            height: 300px;
+            overflow-y: auto;
+            border-top: 1px solid var(--color-border);
+        }
+
+        #alert-log-list li {
+            padding: 10px;
+            border-bottom: 1px solid var(--color-border);
+            font-size: 0.9em;
+        }
+
+        #alert-log-list li:first-child {
+            background-color: rgba(211, 47, 47, 0.1); /* ไฮไลท์อันล่าสุด */
+            font-weight: bold;
+        }
+
+        /* --- Overlay แจ้งเตือน (ส่วนที่อลังการ) --- */
+        #alert-overlay {
+            display: none; /* ซ่อนไว้ตอนแรก */
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1000;
+            
+            /* การกะพริบ */
+            animation: flash-animation 0.8s infinite;
+
+            /* จัดกลาง */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            color: white;
+        }
+
+        @keyframes flash-animation {
+            0% { background-color: rgba(211, 47, 47, 0.8); } /* แดงเข้ม */
+            50% { background-color: rgba(255, 100, 100, 0.9); } /* แดงสว่าง */
+            100% { background-color: rgba(211, 47, 47, 0.8); }
+        }
+
+        .alert-content {
+            background-color: var(--color-surface);
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border: 2px solid white;
+        }
+
+        .alert-icon svg {
+            width: 100px;
+            height: 100px;
+            fill: white;
+        }
+
+        .alert-message {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+
+        #acknowledge-button {
+            background-color: #f4f4f4;
+            color: #121212;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.2em;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        #acknowledge-button:hover {
+            background-color: #ddd;
+        }
+
+        /* สำหรับจอมือถือ */
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+            .log-panel {
+                margin-top: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="alert-overlay">
+        <div class="alert-content">
+            <div class="alert-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z" fill="currentColor"/></svg>
+            </div>
+            <div class="alert-message" id="alert-message-text">
+                EMERGENCY: HELP REQUESTED!
+            </div>
+            <button id="acknowledge-button">รับทราบ</button>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="panel status-panel">
+            <h1>PATIENT MONITORING SYSTEM</h1>
+            <div class="system-graphic">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M20 3H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h3l-1 1v2h12v-2l-1-1h3c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 13H4V5h16v11z"/></svg>
+            </div>
+            <div class="status-box" id="status-text">
+                SYSTEM STATUS: INITIALIZING...
+            </div>
+        </div>
+
+        <div class="panel log-panel">
+            <h2>ALERT HISTORY</h2>
+            <ul id="alert-log-list">
+                </ul>
+        </div>
+    </div>
+
+    <audio id="alert-sound" src="{{ url_for('static', filename='alert.mp3') }}" preload="auto" loop></audio>
+
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', (event) => {
+            const socket = io();
+
+            // Element ที่เกี่ยวข้อง
+            const statusText = document.getElementById('status-text');
+            const alertOverlay = document.getElementById('alert-overlay');
+            const alertSound = document.getElementById('alert-sound');
+            const ackButton = document.getElementById('acknowledge-button');
+            const alertLogList = document.getElementById('alert-log-list');
+            const alertMessageText = document.getElementById('alert-message-text');
+
+            // 1. เชื่อมต่อเซิร์ฟเวอร์
+            socket.on('connect', () => {
+                console.log('Connected to local server.');
+                statusText.textContent = 'SYSTEM STATUS: CONNECTED';
+                statusText.classList.remove('disconnected');
+                statusText.classList.add('connected');
+            });
+
+            socket.on('disconnect', () => {
+                console.log('Disconnected from local server.');
+                statusText.textContent = 'SYSTEM STATUS: DISCONNECTED';
+                statusText.classList.remove('connected');
+                statusText.classList.add('disconnected');
+            });
+
+            // 2. เมื่อได้รับแจ้งเตือน
+            socket.on('new_alert', (data) => {
+                console.log('Alert received:', data.message);
+                
+                // แสดง Overlay
+                alertMessageText.textContent = data.message || 'EMERGENCY: HELP REQUESTED!';
+                alertOverlay.style.display = 'flex';
+                
+                // เล่นเสียง (แบบวนลูป)
+                alertSound.play().catch(e => console.error("Error playing sound:", e));
+
+                // เพิ่มประวัติการแจ้งเตือน
+                const timestamp = new Date().toLocaleTimeString('th-TH');
+                const logItem = document.createElement('li');
+                logItem.textContent = `[${timestamp}] Alert: Help signal detected.`;
+                alertLogList.prepend(logItem); // prepend เพื่อให้อันใหม่อยู่บนสุด
+            });
+
+            // 3. เมื่อกดยอมรับ
+            ackButton.addEventListener('click', () => {
+                console.log('Alert acknowledged by user.');
+                
+                // ซ่อน Overlay
+                alertOverlay.style.display = 'none';
+                
+                // หยุดเสียง และรีเซ็ต
+                alertSound.pause();
+                alertSound.currentTime = 0;
+            });
+        });
+    </script>
+</body>
+</html>
